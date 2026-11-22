@@ -42,10 +42,34 @@ void TimInit(TIM_t* TIMx, Timer_Config* pTimConfig)
                 TIMx->CCER |= (0b1);
                 break;
             case TimerxChannel2:
+                //CCRx = Duty Cycle *
+                TIMx->CCR2 = pTimConfig->CCRx; 
+                //CCMRx -> OCxM = PWM1 mode *
+                TIMx->CCMR1 |= (0b110 << 12); 
+                //CCMRx ->OC1PE = preload enable *
+                TIMx->CCMR1 |= (0b1 << 11); 
+                //Activate the output CC1E *
+                TIMx->CCER |= (0b1 << 4);
                 break;
             case TimerxChannel3:
+                //CCRx = Duty Cycle *
+                TIMx->CCR3 = pTimConfig->CCRx; 
+                //CCMRx -> OCxM = PWM1 mode *
+                TIMx->CCMR2 |= (0b110 << 4); 
+                //CCMRx ->OC1PE = preload enable *
+                TIMx->CCMR2 |= (0b1 << 3); 
+                //Activate the output CC1E *
+                TIMx->CCER |= (0b1 << 8);
                 break;
             case TimerxChannel4:
+                //CCRx = Duty Cycle *
+                TIMx->CCR4 = pTimConfig->CCRx; 
+                //CCMRx -> OCxM = PWM1 mode *
+                TIMx->CCMR2 |= (0b110 << 12); 
+                //CCMRx ->OC1PE = preload enable *
+                TIMx->CCMR2 |= (0b1 << 11); 
+                //Activate the output CC1E *
+                TIMx->CCER |= (0b1 << 12);
                 break;
         }
     }

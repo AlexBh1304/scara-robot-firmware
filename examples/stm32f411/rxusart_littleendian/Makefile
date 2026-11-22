@@ -1,6 +1,6 @@
 CC =  arm-none-eabi-gcc
 CFLAGS = -mcpu=cortex-m4 -g -O0 -c -Wall -Wextra -nostdlib  -I/home/Alex/BARE_METAL/scara-robot-firmware/drivers/stm32f411_drivers/inc  -I/home/Alex/BARE_METAL/scara-robot-firmware/drivers/common -I/home/Alex/BARE_METAL/libs/as5600
-LINKFLAGS = -mcpu=cortex-m4 -g -O0 -T linker.ld -Wall -Wextra -nostdlib  -I/home/Alex/BARE_METAL/scara-robot-firmware/drivers/stm32f411_drivers/inc  -I/home/Alex/BARE_METAL/scara-robot-firmware/drivers/common -I/home/Alex/BARE_METAL/libs/as5600
+LINKFLAGS = -mcpu=cortex-m4 -g -O0 -T linker.ld -Wall -Wextra -nostdlib  -I/home/Alex/BARE_METAL/scara-robot-firmware/drivers/stm32f411_drivers/inc  -I/home/Alex/BARE_METAL/scara-robot-firmware/drivers/common -I/home/Alex/BARE_METAL/libs/as5600 -lgcc
 
 
 BUILDDIR = /home/Alex/BARE_METAL/scara-robot-firmware/build/stm32f411/motors_movement/
