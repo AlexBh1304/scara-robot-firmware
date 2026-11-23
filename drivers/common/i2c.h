@@ -22,7 +22,7 @@ void I2Cx_Init(I2C_t* I2Cx, I2C_Config_t* I2C_Config);
 void GenerateStartCondition(I2C_t* I2Cx);
 void GenerateStopCondition(I2C_t* I2Cx);
 void MasterSendAddress(I2C_t* I2Cx, uint8_t deviceAddress, uint8_t Mode); //Where mode is write or read
-void MasterSendData(I2C_t* I2Cx, uint8_t data); 
+void MasterSendData(I2C_t* I2Cx, uint8_t* data); 
 void MasterReadData(I2C_t* I2Cx, uint8_t* data, uint8_t amount); 
 
 

@@ -2,8 +2,7 @@ CC =  arm-none-eabi-gcc
 CFLAGS = -mcpu=cortex-m4 -g -O0 -c -Wall -Wextra -nostdlib  -I/home/Alex/BARE_METAL/scara-robot-firmware/drivers/stm32f411_drivers/inc  -I/home/Alex/BARE_METAL/scara-robot-firmware/drivers/common -I/home/Alex/BARE_METAL/libs/as5600
 LINKFLAGS = -mcpu=cortex-m4 -g -O0 -T linker.ld -Wall -Wextra -nostdlib  -I/home/Alex/BARE_METAL/scara-robot-firmware/drivers/stm32f411_drivers/inc  -I/home/Alex/BARE_METAL/scara-robot-firmware/drivers/common -I/home/Alex/BARE_METAL/libs/as5600 -lgcc
 
-
-BUILDDIR = /home/Alex/BARE_METAL/scara-robot-firmware/build/stm32f411/motors_movement/
+BUILDDIR = /home/Alex/BARE_METAL/scara-robot-firmware/build/stm32f411/ColorSensor/
 
 all: final
 
@@ -36,7 +35,7 @@ tim.o:/home/Alex/BARE_METAL/scara-robot-firmware/drivers/stm32f411_drivers/src/t
 
 
 clean:
-	rm -rf $(BUILDDIR)*.o $(BUILDDIR)final
+	rm -rf $(BUILDDIR)*.o $(BUILDDIR)final $(BUILDDIR)as5600.o
 
 start:
 	openocd -f /usr/share/openocd/scripts/interface/stlink.cfg -f /usr/share/openocd/scripts/target/stm32f4x.cfg

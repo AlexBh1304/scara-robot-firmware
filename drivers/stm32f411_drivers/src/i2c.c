@@ -21,14 +21,14 @@ void MasterSendAddress(I2C_t* I2Cx, uint8_t deviceAddress, uint8_t Mode)//Where 
     while(!(I2Cx->SR1 & SR1_ADDR_FLAGMASK));
 }
 
-void MasterSendData(I2C_t* I2Cx, uint8_t data)
+void MasterSendData(I2C_t* I2Cx, uint8_t* data)
 {
     //Clear ADDR flag
     uint16_t temp;
     temp = I2Cx->SR1;
     temp = I2Cx->SR2;
     //Write Data to Data register
-    I2Cx->DR = data;
+    I2Cx->DR = *data;
 }
 
 void GenerateStopCondition(I2C_t* I2Cx)
@@ -63,11 +63,45 @@ void MasterReadData(I2C_t* I2Cx, uint8_t* data, uint8_t amount)
         //Set STOP high
         I2Cx->CR1 |= (1 << I2Cx_CR1_STOP);
         //ReadData one and data two
-
         *data = I2Cx->DR;
         data++;
         *data = I2Cx->DR;
     }
+    if(amount > 2)
+    {
+        I2Cx->CR1 |= (1 << I2Cx_CR1_ACK);
+
+        //Clear ADDR flag
+        uint16_t temp;
+        temp = I2Cx->SR1;
+        temp = I2Cx->SR2;
+        while(!(I2Cx->SR1 & SR1_RXNE_FLAGMASK));
+        *data = I2Cx->DR;
+        data++;
+
+        for(uint16_t i = 1; i< amount - 3; i++)
+        {
+            while(!(I2Cx->SR1 & SR1_RXNE_FLAGMASK));
+            *data = I2Cx->DR;
+            data++;
+        }
+        
+        //Wait until BTF = 1
+        while(!(I2Cx->SR1 & SR1_BTF_FLAGMASK));
+        //Set ACK low 
+        I2Cx->CR1 &= ~(1 << I2Cx_CR1_ACK);
+        *data = I2Cx->DR;
+        data++;
+        //Wait until BTF = 1
+        while(!(I2Cx->SR1 & SR1_BTF_FLAGMASK));
+        //Set STOP high
+        I2Cx->CR1 |= (1 << I2Cx_CR1_STOP);
+        *data = I2Cx->DR;
+        data++;
+        *data = I2Cx->DR;
+    }
+
+
 }
 
 void I2Cx_Init(I2C_t* I2Cx, I2C_Config_t* I2C_Config)

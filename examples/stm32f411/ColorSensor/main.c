@@ -1,36 +1,57 @@
 #include "stm32f411.h"
-#include "as5600.h"
-#define ARM_FRECUENCY 4300
+#define SENSOR_ADDRESS  0x29
 
-#define TOLERANCE 10
-#define ARM 0
-#define BASE 1
+typedef enum
+{
+    RED,
+    BLUE,
+    YELLOW,
+    ORANGE,
+    BLACK
+}Colors;
+
+typedef struct
+{
+    uint16_t ClearData;
+    uint16_t RedData;
+    uint16_t GreenData;
+    uint16_t BlueData;
+}ChannelData_t;
+
+typedef union
+{
+    ChannelData_t ChannelData;
+    uint8_t RxBytes[8];
+}ColorSensorData_t;
 
 
-void MapValues(uint16_t* Value, uint8_t joint);
 void GPIO_INIT();
 void USART_INIT();
+void GetRGBCValue(uint8_t* buffer);
+void Sqrt(uint32_t* S);
+uint16_t GetDistance(ChannelData_t* ChannelData, Colors color);
+void ClassifyColor(ChannelData_t* ChannelData, Colors* color);
+
+void SortMaxValue(uint16_t* Number1, uint16_t* Number2, uint32_t* Max, uint32_t* Min);
+
+uint16_t RGBC_SetPoints[5][4] = {{2007,627,591,3027}, //RED
+                                        {332, 1443, 2917, 4525}, //BLUE
+                                        {5769,8037, 2517, 16438}, //YELLOW
+                                        {2931, 1920, 960, 5667}, //ORANGE
+                                        {259, 386, 314, 940}, //BLACK
+                                        };
 int main()
 {
-   
+    
     ClockConfig_t clockconfig;
     clockconfig.TargetClockSource = HSE;
     ChangeClockSource(&clockconfig);
 
+    ChannelData_t ChannelData;
+    ColorSensorData_t ColorSensor;
+
     USART_INIT();
     GPIO_INIT();
-    I2C_Config_t I2C_Config = {0};
-    
-    I2C_Config.SCL_AFNumber = AF04;
-    I2C_Config.SCL_PinNumber = GPIO_PIN10;
-    I2C_Config.SCL_PinPort = GPIOB;
-    I2C_Config.SDA_AFNumber = AF09;
-    I2C_Config.SDA_PinNumber = GPIO_PIN3;
-    I2C_Config.SDA_PinPort = GPIOB;
-    I2C_Config.PullUp = DISABLE;
-    I2C_Config.I2C_Mode = I2C_STANDARD_MODE;
-    
-    I2Cx_Init(I2C2, &I2C_Config);
 
     I2C_Config_t I2C_Config1 = {0};
     
@@ -44,242 +65,189 @@ int main()
     I2C_Config1.I2C_Mode = I2C_STANDARD_MODE;
     
     I2Cx_Init(I2C1, &I2C_Config1);
+    uint8_t data;
+    
 
-    Timer_Config pTimConfig1;
-
-    pTimConfig1.ARR = 9999;
-    pTimConfig1.PSC = 1;
-    pTimConfig1.TimerMode = PWM;
-    pTimConfig1.CCRx = 5000;
-    pTimConfig1.TimerxChannelx = TimerxChannel1 ;
-    pTimConfig1.TimerOutput = ENABLE;
-    pTimConfig1.OutputPinNumber = GPIO_PIN6;
-    pTimConfig1.AFNumber = AF02;
-    pTimConfig1.OutputPinPort = GPIOA;
-
-    TimInit(TIM3, &pTimConfig1);
-   
-
-
-    Timer_Config pTimConfig;
-
-    pTimConfig.ARR = 3999;
-    pTimConfig.PSC = 1;
-    pTimConfig.TimerMode = PWM;
-    pTimConfig.CCRx = (ARM_FRECUENCY / 2);
-    pTimConfig.TimerxChannelx = TimerxChannel4;
-    pTimConfig.TimerOutput = ENABLE;
-    pTimConfig.OutputPinNumber = GPIO_PIN3;
-    pTimConfig.AFNumber = AF01;
-    pTimConfig.OutputPinPort = GPIOA;
-    TimInit(TIM2, &pTimConfig);
-    typedef union
-    {
-        uint8_t RxBytes[4];
-        uint16_t TargetAngles[2];
-    }RxUsart_t;
-
-    typedef union
-    {
-        uint8_t TxBytes[4];
-        uint16_t CurrentAngles[2];
-    }TxUsart_t;
-
-    TxUsart_t TxUsart;
-    RxUsart_t RxUsart;
-    float d1;
-    float d2;
-    typedef enum
-    {
-        MOVING,
-        FINISHED
-    }States_t;
-
-    typedef struct
-    {
-        uint16_t ArmAngle;
-        uint16_t BaseAngle;
-    }Positions_t;
-
-    Positions_t positions[6];
-    positions[0].ArmAngle = 982;
-    positions[0].BaseAngle = 687; 
-
-    positions[1].ArmAngle = 799;
-    positions[1].BaseAngle = 124; 
-
-    positions[2].ArmAngle = 687;
-    positions[2].BaseAngle = 924; 
-
-    positions[3].ArmAngle = 814;
-    positions[3].BaseAngle = 1430; 
-
-    positions[4].ArmAngle = 1020;
-    positions[4].BaseAngle = 1535; 
-
-    positions[5].ArmAngle = 1876;
-    positions[5].BaseAngle = 1417; 
-
-    uint8_t option = 0;
+    uint8_t RxBytes[8];
     while(1)
     {
-        UsartRxByte(USART1, &option, 1);
-        States_t arm_current_state;
-        States_t base_current_state;
+        /*Enable setup*/
+        data = 0b10000000;
+        GenerateStartCondition(I2C1);
+        MasterSendAddress(I2C1, SENSOR_ADDRESS, I2C_MASTER_WRITE);
+        MasterSendData(I2C1, &data);
+        data = 0b00010011;
+        MasterSendData(I2C1, &data);
+        while(!(I2C1->SR1 & (1 << 2)));
 
-        //Init travel
+        /*Upper byte interrupt register*/
+        data = 0b10000111;
+        GenerateStartCondition(I2C1);
+        MasterSendAddress(I2C1, SENSOR_ADDRESS, I2C_MASTER_WRITE);
+        MasterSendData(I2C1, &data);
+        while(!(I2C1->SR1 & (1 << 2)));
 
-        AS5600_GetRawAngle(I2C1, &TxUsart.CurrentAngles[0]);
-        AS5600_GetRawAngle(I2C2, &TxUsart.CurrentAngles[1]);
+        data = 0x03;
+        GenerateStartCondition(I2C1);
+        MasterSendAddress(I2C1, SENSOR_ADDRESS, I2C_MASTER_WRITE);
+        MasterSendData(I2C1, &data);
+        while(!(I2C1->SR1 & (1 << 2)));
+
+        /*Upper byte interrupt register*/
+        data = 0b10001100;
+        GenerateStartCondition(I2C1);
+        MasterSendAddress(I2C1, SENSOR_ADDRESS, I2C_MASTER_WRITE);
+        MasterSendData(I2C1, &data);
+        while(!(I2C1->SR1 & (1 << 2)));
+
+        data = 0b00000001;
+        GenerateStartCondition(I2C1);
+        MasterSendAddress(I2C1, SENSOR_ADDRESS, I2C_MASTER_WRITE);
+        MasterSendData(I2C1, &data);
+        while(!(I2C1->SR1 & (1 << 2)));
+
+
+        //Clear interrupts pending
+        data = 0b11100110;
+        GenerateStartCondition(I2C1);
+        MasterSendAddress(I2C1, SENSOR_ADDRESS, I2C_MASTER_WRITE);
+        MasterSendData(I2C1, &data);
+        while(!(I2C1->SR1 & (1 << 2)));
+
+
+        /*Upper byte interrupt register*/
+
+        /*Enable setup*/
+
+        /*Send command to read at the start of the data registers and subsequent reads*/
+        uint8_t rxcommand;
+        uint16_t distancesbuffer[5];
+        Colors color;
+
+        typedef union
+        {
+            uint16_t distancesbuffer[5];
+            uint8_t txbuffer[10];
+        }txdata_t;
+        txdata_t txdata;
+        while(1)
+        {
+            UsartRxByte(USART1, &rxcommand, 1);
+            if(rxcommand == 1)
+            {
+                GetRGBCValue(ColorSensor.RxBytes);
+                txdata.distancesbuffer[0] = GetDistance(&ColorSensor.ChannelData, 0);
+                txdata.distancesbuffer[1] = GetDistance(&ColorSensor.ChannelData, 1);
+                txdata.distancesbuffer[2] = GetDistance(&ColorSensor.ChannelData, 2);
+                txdata.distancesbuffer[3] = GetDistance(&ColorSensor.ChannelData, 3);
+                txdata.distancesbuffer[4] = GetDistance(&ColorSensor.ChannelData, 4);
+
+
+                //ClassifyColor(&ColorSensor.ChannelData, &color);
+                //UsartSendByte(USART1, &color, 1);
+                UsartSendByte(USART1, ColorSensor.RxBytes, 8);
+                UsartSendByte(USART1, txdata.txbuffer, 10);
+
+            }
+        }
         
-        MapValues(&TxUsart.CurrentAngles[0], BASE);       
-        MapValues(&TxUsart.CurrentAngles[1], ARM);       
-
-        if(positions[option].BaseAngle <= TxUsart.CurrentAngles[0])
-        {
-            Gpio_Pin_Set(GPIOB, GPIO_PIN12);
-        }
-        else
-        {
-            Gpio_Pin_Reset(GPIOB, GPIO_PIN12);
-        }
-
-        if(positions[option].ArmAngle <= TxUsart.CurrentAngles[1])
-        {
-            Gpio_Pin_Set(GPIOB, GPIO_PIN13);
-        }
-        else
-        {
-            Gpio_Pin_Reset(GPIOB, GPIO_PIN13);
-        }
-
-
-        if(TxUsart.CurrentAngles[0] > positions[option].BaseAngle)
-        {
-            d1 = TxUsart.CurrentAngles[0] - positions[option].BaseAngle;
-        }
-        else
-        {
-            d1 = positions[option].BaseAngle - TxUsart.CurrentAngles[0];
-        }
-
-        if(TxUsart.CurrentAngles[1] > positions[option].ArmAngle)
-        {
-            d2 = TxUsart.CurrentAngles[1] - positions[option].ArmAngle;
-        }
-        else
-        {
-            d2 = positions[option].ArmAngle - TxUsart.CurrentAngles[1];
-        }
-
-        TIMxSetARR(TIM2, ARM_FRECUENCY);
-        TIMxSetARR(TIM3, 9999);
-        float Factor; 
-                
-        TIMxEnableCounter(TIM3);
-        TIMxEnableCounter(TIM2);
-        base_current_state = MOVING;
-        arm_current_state = MOVING;
-        do
-        {
-            //Base
-            AS5600_GetRawAngle(I2C1, &TxUsart.CurrentAngles[0]);
-            MapValues(&TxUsart.CurrentAngles[0], BASE);       
-
-            AS5600_GetRawAngle(I2C2, &TxUsart.CurrentAngles[1]);
-            MapValues(&TxUsart.CurrentAngles[1], ARM);       
-
-            UsartSendByte(USART1, &TxUsart.TxBytes[0], 4);
-            if((TxUsart.CurrentAngles[0] >= positions[option].BaseAngle - 5) && (TxUsart.CurrentAngles[0] <= positions[option].BaseAngle + 5))
-            {
-                base_current_state = FINISHED;
-                TIMxDisableCounter(TIM3);
-            }
-            if((TxUsart.CurrentAngles[1] >= positions[option].ArmAngle- 5) && (TxUsart.CurrentAngles[1] <=positions[option].ArmAngle + 5))
-            {
-                arm_current_state = FINISHED;
-                TIMxDisableCounter(TIM2);
-            }
-        }while(((base_current_state != FINISHED) || (arm_current_state != FINISHED)));
-
-
-        AS5600_GetRawAngle(I2C1, &TxUsart.CurrentAngles[0]);
-        AS5600_GetRawAngle(I2C2, &TxUsart.CurrentAngles[1]);
-        
-        MapValues(&TxUsart.CurrentAngles[0], BASE);       
-        MapValues(&TxUsart.CurrentAngles[1], ARM);       
-
-        if(positions[0].BaseAngle <= TxUsart.CurrentAngles[0])
-        {
-            Gpio_Pin_Set(GPIOB, GPIO_PIN12);
-        }
-        else
-        {
-            Gpio_Pin_Reset(GPIOB, GPIO_PIN12);
-        }
-
-        if(positions[0].ArmAngle <= TxUsart.CurrentAngles[1])
-        {
-            Gpio_Pin_Set(GPIOB, GPIO_PIN13);
-        }
-        else
-        {
-            Gpio_Pin_Reset(GPIOB, GPIO_PIN13);
-        }
-
-
-        if(TxUsart.CurrentAngles[0] > positions[0].BaseAngle)
-        {
-            d1 = TxUsart.CurrentAngles[0] - positions[0].BaseAngle;
-        }
-        else
-        {
-            d1 = positions[0].BaseAngle - TxUsart.CurrentAngles[0];
-        }
-
-        if(TxUsart.CurrentAngles[1] > positions[0].ArmAngle)
-        {
-            d2 = TxUsart.CurrentAngles[1] - positions[0].ArmAngle;
-        }
-        else
-        {
-            d2 = positions[0].ArmAngle - TxUsart.CurrentAngles[1];
-        }
-
-        TIMxSetARR(TIM2, ARM_FRECUENCY);
-        TIMxSetARR(TIM3, 9999);
-                
-        TIMxEnableCounter(TIM3);
-        TIMxEnableCounter(TIM2);
-        base_current_state = MOVING;
-        arm_current_state = MOVING;
-        do
-        {
-            //Base
-            AS5600_GetRawAngle(I2C1, &TxUsart.CurrentAngles[0]);
-            MapValues(&TxUsart.CurrentAngles[0], BASE);       
-
-            AS5600_GetRawAngle(I2C2, &TxUsart.CurrentAngles[1]);
-            MapValues(&TxUsart.CurrentAngles[1], ARM);       
-
-            UsartSendByte(USART1, &TxUsart.TxBytes[0], 4);
-            if((TxUsart.CurrentAngles[0] >= positions[0].BaseAngle - 5) && (TxUsart.CurrentAngles[0] <= positions[0].BaseAngle + 5))
-            {
-                base_current_state = FINISHED;
-                TIMxDisableCounter(TIM3);
-            }
-            if((TxUsart.CurrentAngles[1] >= positions[0].ArmAngle- 5) && (TxUsart.CurrentAngles[1] <=positions[0].ArmAngle + 5))
-            {
-                arm_current_state = FINISHED;
-                TIMxDisableCounter(TIM2);
-            }
-        }while(((base_current_state != FINISHED) || (arm_current_state != FINISHED)));
-
+        while(1);
     }
-    while(1);
     return 0;
 }
 
+void Sqrt(uint32_t* S)
+{
+    uint32_t Xn = (uint32_t)(*S/2);
+    for(uint32_t i = 0; i < 10; i++)
+    {
+        Xn = ((Xn + ((uint32_t)(*S/Xn))) >> 1);
+    }
+    *S = Xn;
+}
+uint16_t GetDistance(ChannelData_t* ChannelData, Colors color)
+{
+    uint32_t Distance; 
+    uint32_t q1;
+    uint32_t q2;
+    uint32_t q3;
+    uint32_t q4;
+    
+    uint32_t Max;
+    uint32_t Min;
+
+    SortMaxValue(&ChannelData->RedData, &RGBC_SetPoints[color][0], &Max, &Min);
+    q1 = Max - Min;
+
+    SortMaxValue(&ChannelData->GreenData, &RGBC_SetPoints[color][1], &Max, &Min);
+    q2 = Max - Min;
+
+    SortMaxValue(&ChannelData->BlueData, &RGBC_SetPoints[color][2], &Max, &Min);
+    q3 = Max - Min;
+
+    //SortMaxValue(&ChannelData->ClearData, &RGBC_SetPoints[color][3], &Max, &Min);
+    //q4 = Max - Min;
+
+    //Distance = ((q1 * q1) + (q2 * q2) + (q3 * q3) + (q4 * q4));
+    Distance = ((q1 * q1) + (q2 * q2) + (q3 * q3));
+    Sqrt(&Distance);
+    return Distance;
+}
+
+
+
+
+void ClassifyColor(ChannelData_t* ChannelData, Colors* color)
+{
+    GetDistance(ChannelData, *color);
+    uint16_t temp;
+    uint16_t min;
+    for(uint8_t i = 0; i < 4; i++)
+    {
+        if(i == 0)
+        {
+            min = GetDistance(ChannelData, (Colors)i);
+            *color = i;
+            continue;
+        }
+
+        temp = GetDistance(ChannelData, (Colors)i);
+
+        if(temp < min)
+        {
+            min = temp;
+            *color = i;
+        }
+    }
+    
+}
+
+void SortMaxValue(uint16_t* Number1, uint16_t* Number2, uint32_t* Max, uint32_t* Min)
+{
+    if(*Number1 > *Number2)
+    {
+        *Max = (uint32_t)*Number1;
+        *Min = (uint32_t)*Number2;
+    }
+    else
+    {
+        *Max = (uint32_t)*Number2;
+        *Min = (uint32_t)*Number1;
+    }
+}
+void GetRGBCValue(uint8_t* buffer)
+{
+    uint8_t data;
+    GenerateStartCondition(I2C1);
+    MasterSendAddress(I2C1, SENSOR_ADDRESS, I2C_MASTER_WRITE);
+    data = 0b10110100;
+    MasterSendData(I2C1, &data);
+    while(!(I2C1->SR1 & (1 << 2)));
+    GenerateStartCondition(I2C1);
+    MasterSendAddress(I2C1, SENSOR_ADDRESS, I2C_MASTER_READ);
+    MasterReadData(I2C1, buffer, 8);
+    GenerateStopCondition(I2C1);
+}
 
 void USART_INIT()
 {
@@ -317,31 +285,4 @@ void GPIO_INIT()
     dir_pin_arm.Mode = GENERAL_PURPOSE_OUTPUT_PP_MODE;
     dir_pin_arm.OutputSpeed = HIGH_OUTPUT_SPEED;
     Gpio_Init(&dir_pin_arm,GPIOB);
-}
-
-void MapValues(uint16_t* Value, uint8_t joint)
-{
-    if(joint == ARM)
-    {
-        if(*Value >= 3691)
-        {
-            *Value = *Value - 3691;
-        }
-        else
-        {
-            *Value = *Value + 404;
-        }
-
-    }
-    else if(joint == BASE)
-    {
-        if(*Value >= 3000)
-        {
-            *Value = *Value - 3000;
-        }
-        else
-        {
-            *Value = *Value + 1095;
-        }
-    }
 }
