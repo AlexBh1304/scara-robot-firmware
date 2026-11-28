@@ -153,40 +153,85 @@ typedef struct
 #define I2C2  ((I2C_t*)I2C2_BASE_ADDRESS)
 #define I2C3  ((I2C_t*)I2C3_BASE_ADDRESS)
 
-typedef struct 
-{
-    uint32_t    CR1;
-    uint32_t    CR2;
-    uint32_t    SMCR;
-    uint32_t    DIER;
-    uint32_t    SR;
-    uint32_t    EGR;
-    uint32_t    CCMR1;
-    uint32_t    CCMR2;
-    uint32_t    CCER;
-    uint32_t    CNT;
-    uint32_t    PSC;
-    uint32_t    ARR;
-    uint32_t    RESERVED0;
-    uint32_t    CCR1;
-    uint32_t    CCR2;
-    uint32_t    CCR3;
-    uint32_t    CCR4;
-    uint32_t    RESERVED1;
-    uint32_t    DCR;
-    uint32_t    DMAR;
-    uint32_t    TIM2_OR;
+typedef struct{
+	volatile uint32_t CR1;
+	volatile uint32_t CR2;
+	volatile uint32_t SMCR;
+	volatile uint32_t DIER;
+	volatile uint32_t SR;
+	volatile uint32_t EGR;
+	volatile uint32_t CCMR1;
+	volatile uint32_t CCMR2;
+	volatile uint32_t CCER;
+	volatile uint32_t CNT;
+	volatile uint32_t PSC;
+	volatile uint32_t ARR;
+	volatile uint32_t RCR;
+	volatile uint32_t CCR1;
+	volatile uint32_t CCR2;
+	volatile uint32_t CCR3;
+	volatile uint32_t CCR4;
+	volatile uint32_t BDTR;
+	volatile uint32_t DCR;
+	volatile uint32_t DMAR;
 }TIM_t;
+
 
 #define TIM2_BASE_ADDRESS   (0x40000000)
 #define TIM3_BASE_ADDRESS   (0x40000400)
 #define TIM4_BASE_ADDRESS   (0x40000800)
 #define TIM5_BASE_ADDRESS   (0x40000C00)
 
-#define TIM2    ((TIM_t*)TIM2_BASE_ADDRESS)
-#define TIM3    ((TIM_t*)TIM3_BASE_ADDRESS)
-#define TIM4    ((TIM_t*)TIM4_BASE_ADDRESS)
-#define TIM5    ((TIM_t*)TIM5_BASE_ADDRESS)
+#define TIM2	((TIM_t*)(TIM2_BASE_ADDRESS))
+#define TIM3	((TIM_t*)(TIM3_BASE_ADDRESS))
+#define TIM4	((TIM_t*)(TIM4_BASE_ADDRESS))
+#define TIM5	((TIM_t*)(TIM5_BASE_ADDRESS))
+
+typedef struct{
+	volatile uint32_t CR1;
+	volatile uint32_t RESERVED1;
+	volatile uint32_t SMCR;
+	volatile uint32_t DIER;
+	volatile uint32_t SR;
+	volatile uint32_t EGR;
+	volatile uint32_t CCMR1;
+	volatile uint32_t RESERVED2;
+	volatile uint32_t CCER;
+	volatile uint32_t CNT;
+	volatile uint32_t PSC;
+	volatile uint32_t ARR;
+	volatile uint32_t RESERVED3;
+	volatile uint32_t CCR1;
+	volatile uint32_t CCR2;
+}TIM9_t;
+
+#define TIM9_BASE_ADDRESS	0x40014000UL
+#define TIM9	((TIM9_t*)(TIM9_BASE_ADDRESS))
+
+typedef struct{
+	volatile uint32_t CR1;
+	volatile uint32_t RESERVED1;
+	volatile uint32_t SMCR;
+	volatile uint32_t DIER;
+	volatile uint32_t SR;
+	volatile uint32_t EGR;
+	volatile uint32_t CCMR1;
+	volatile uint32_t RESERVED2;
+	volatile uint32_t CCER;
+	volatile uint32_t CNT;
+	volatile uint32_t PSC;
+	volatile uint32_t ARR;
+	volatile uint32_t RESERVED3;
+	volatile uint32_t CCR1;
+}TIM_10_11_t;
+
+#define TIM10_BASE_ADDRESS	0x40014400UL
+#define TIM11_BASE_ADDRESS	0x40014800UL
+
+#define TIM10	((TIM_10_11_t*)(TIM10_BASE_ADDRESS))
+#define TIM11	((TIM_10_11_t*)(TIM11_BASE_ADDRESS))
+
+
 
 
 #include "gpio.h"

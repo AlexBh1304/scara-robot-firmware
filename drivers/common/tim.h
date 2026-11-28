@@ -33,6 +33,9 @@ typedef struct{
     uint16_t OutputPinNumber;
     uint16_t AFNumber;
     GPIO_t* OutputPinPort;
+    uint8_t MMS;
+    uint8_t Trigger;
+    uint8_t SMS;
 }Timer_Config;
 
 void TimInit(TIM_t* TIMx, Timer_Config* pTimConfig);
@@ -50,6 +53,20 @@ void TimInterruptEnable(TIM_t* TIMx, uint8_t InterruptName);
 #define TimerxChannel2 2
 #define TimerxChannel3 3
 #define TimerxChannel4 4
+
+
+#define MMS_UPDATE  (0b010)
+#define SMS_EXTERNAL_CLK  (0b111)
+
+#define ITR0    (0b000)
+#define ITR1    (0b001)
+#define ITR2    (0b010)
+#define ITR3    (0b011)
+#define TI1_ED  (0b100)
+#define TI1FP1  (0b101)
+#define TI1FP2  (0b110)
+#define ETFR    (0b111)
+
 
 #endif /*TIM_H*/
 

@@ -16,18 +16,23 @@ void TimInit(TIM_t* TIMx, Timer_Config* pTimConfig)
         timerPin.AFNumber = pTimConfig->AFNumber;
         Gpio_Init(&timerPin, pTimConfig->OutputPinPort);
     }
+
+    TIMx->CR2 |= ((pTimConfig->MMS) << 4);
+    TIMx->SMCR |= (pTimConfig->SMS);
+    TIMx->SMCR |= (pTimConfig->Trigger << 4);
         
+    //PSC = Preescaler from Peripheralclock
+    TIMx->PSC = pTimConfig->PSC;
+    //ARR = PWM frecuency 
+    TIMx->ARR = pTimConfig->ARR;
+    //ARPE CR1 Auto reload preload enable
+    TIMx->CR1 |= (0b1 << 7);
+    //EGR UG bit Update generation
+    TIMx->EGR |= (0b1);
+
     if(pTimConfig->TimerMode == PWM)
     {
-        //PSC = Preescaler from Peripheralclock
-        TIMx->PSC = pTimConfig->PSC;
-        //ARR = PWM frecuency 
-        TIMx->ARR = pTimConfig->ARR;
-        //ARPE CR1 Auto reload preload enable
-        TIMx->CR1 |= (0b1 << 7);
-        //EGR UG bit Update generation
-        TIMx->EGR |= (0b1);
-
+        
 
         switch(pTimConfig->TimerxChannelx)
         {

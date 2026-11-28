@@ -1,5 +1,6 @@
 #include "stm32f411.h"
 #define SENSOR_ADDRESS  0x29
+#define COLOR_TOLERANCE 200
 
 typedef enum
 {
@@ -7,7 +8,8 @@ typedef enum
     BLUE,
     YELLOW,
     ORANGE,
-    BLACK
+    BLACK,
+    SCRAP
 }Colors;
 
 typedef struct
@@ -136,17 +138,17 @@ int main()
             if(rxcommand == 1)
             {
                 GetRGBCValue(ColorSensor.RxBytes);
-                txdata.distancesbuffer[0] = GetDistance(&ColorSensor.ChannelData, 0);
-                txdata.distancesbuffer[1] = GetDistance(&ColorSensor.ChannelData, 1);
-                txdata.distancesbuffer[2] = GetDistance(&ColorSensor.ChannelData, 2);
-                txdata.distancesbuffer[3] = GetDistance(&ColorSensor.ChannelData, 3);
-                txdata.distancesbuffer[4] = GetDistance(&ColorSensor.ChannelData, 4);
+                //txdata.distancesbuffer[0] = GetDistance(&ColorSensor.ChannelData, 0);
+                //txdata.distancesbuffer[1] = GetDistance(&ColorSensor.ChannelData, 1);
+                //txdata.distancesbuffer[2] = GetDistance(&ColorSensor.ChannelData, 2);
+                //txdata.distancesbuffer[3] = GetDistance(&ColorSensor.ChannelData, 3);
+                //txdata.distancesbuffer[4] = GetDistance(&ColorSensor.ChannelData, 4);
 
 
-                //ClassifyColor(&ColorSensor.ChannelData, &color);
-                //UsartSendByte(USART1, &color, 1);
-                UsartSendByte(USART1, ColorSensor.RxBytes, 8);
-                UsartSendByte(USART1, txdata.txbuffer, 10);
+                ClassifyColor(&ColorSensor.ChannelData, &color);
+                UsartSendByte(USART1, &color, 1);
+                //UsartSendByte(USART1, ColorSensor.RxBytes, 8);
+                //UsartSendByte(USART1, txdata.txbuffer, 10);
 
             }
         }
@@ -159,7 +161,7 @@ int main()
 void Sqrt(uint32_t* S)
 {
     uint32_t Xn = (uint32_t)(*S/2);
-    for(uint32_t i = 0; i < 10; i++)
+    for(uint32_t i = 0; i < 50; i++)
     {
         Xn = ((Xn + ((uint32_t)(*S/Xn))) >> 1);
     }
@@ -194,15 +196,12 @@ uint16_t GetDistance(ChannelData_t* ChannelData, Colors color)
     return Distance;
 }
 
-
-
-
 void ClassifyColor(ChannelData_t* ChannelData, Colors* color)
 {
     GetDistance(ChannelData, *color);
     uint16_t temp;
     uint16_t min;
-    for(uint8_t i = 0; i < 4; i++)
+    for(uint8_t i = 0; i < 5; i++)
     {
         if(i == 0)
         {
@@ -218,6 +217,11 @@ void ClassifyColor(ChannelData_t* ChannelData, Colors* color)
             min = temp;
             *color = i;
         }
+    }
+
+    if(min > COLOR_TOLERANCE)
+    {
+        *color = SCRAP;
     }
     
 }

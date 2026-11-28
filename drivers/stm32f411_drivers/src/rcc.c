@@ -67,6 +67,18 @@ void TIMxClockControl(TIM_t* pTIM, uint8_t Action)
         {
             RCC->APB1ENR |= (1 << 3);
         }
+        else if(pTIM == TIM9)
+        {
+            RCC->APB2ENR |= (1 << 16);
+        }
+        else if(pTIM == TIM10)
+        {
+            RCC->APB2ENR |= (1 << 17);
+        }
+        else if(pTIM == TIM11)
+        {
+            RCC->APB2ENR |= (1 << 18);
+        }
     }
     else if(Action == DISABLE)
     {
@@ -86,6 +98,19 @@ void TIMxClockControl(TIM_t* pTIM, uint8_t Action)
         {
             RCC->APB1ENR &= ~(1 << 3);
         }
+        else if(pTIM == TIM9)
+        {
+            RCC->APB2ENR &= ~(1 << 16);
+        }
+        else if(pTIM == TIM10)
+        {
+            RCC->APB2ENR &= ~(1 << 17);
+        }
+        else if(pTIM == TIM11)
+        {
+            RCC->APB2ENR &= ~(1 << 18);
+        }
+
     }
 }
 
