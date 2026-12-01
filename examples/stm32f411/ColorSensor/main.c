@@ -1,6 +1,6 @@
 #include "stm32f411.h"
 #define SENSOR_ADDRESS  0x29
-#define COLOR_TOLERANCE 200
+#define COLOR_TOLERANCE 500
 
 typedef enum
 {
@@ -36,11 +36,11 @@ void ClassifyColor(ChannelData_t* ChannelData, Colors* color);
 
 void SortMaxValue(uint16_t* Number1, uint16_t* Number2, uint32_t* Max, uint32_t* Min);
 
-uint16_t RGBC_SetPoints[5][4] = {{2007,627,591,3027}, //RED
-                                        {332, 1443, 2917, 4525}, //BLUE
-                                        {5769,8037, 2517, 16438}, //YELLOW
+uint16_t RGBC_SetPoints[5][4] = {{2368,798,755,3677}, //RED
+                                        {422, 1731, 3460, 5413}, //BLUE
+                                        {6427,8932, 2818, 18287}, //YELLOW
                                         {2931, 1920, 960, 5667}, //ORANGE
-                                        {259, 386, 314, 940}, //BLACK
+                                        {314, 495, 398, 1183}, //BLACK
                                         };
 int main()
 {
@@ -102,7 +102,7 @@ int main()
         MasterSendData(I2C1, &data);
         while(!(I2C1->SR1 & (1 << 2)));
 
-        data = 0b00000001;
+        data = 0b00000011;
         GenerateStartCondition(I2C1);
         MasterSendAddress(I2C1, SENSOR_ADDRESS, I2C_MASTER_WRITE);
         MasterSendData(I2C1, &data);
@@ -117,6 +117,18 @@ int main()
         while(!(I2C1->SR1 & (1 << 2)));
 
 
+        data = 0b10010011;
+        GenerateStartCondition(I2C1);
+        MasterSendAddress(I2C1, SENSOR_ADDRESS, I2C_MASTER_WRITE);
+        MasterSendData(I2C1, &data);
+        while(!(I2C1->SR1 & (1 << 2)));
+
+        data = 0b00000001;
+        GenerateStartCondition(I2C1);
+        MasterSendAddress(I2C1, SENSOR_ADDRESS, I2C_MASTER_READ);
+        uint8_t status;
+        MasterReadData(I2C1, &status, 1);
+        GenerateStopCondition(I2C1);
         /*Upper byte interrupt register*/
 
         /*Enable setup*/
@@ -124,6 +136,7 @@ int main()
         /*Send command to read at the start of the data registers and subsequent reads*/
         uint8_t rxcommand;
         uint16_t distancesbuffer[5];
+        uint16_t channeldatabuffer[5];
         Colors color;
 
         typedef union
@@ -138,18 +151,33 @@ int main()
             if(rxcommand == 1)
             {
                 GetRGBCValue(ColorSensor.RxBytes);
-                //txdata.distancesbuffer[0] = GetDistance(&ColorSensor.ChannelData, 0);
-                //txdata.distancesbuffer[1] = GetDistance(&ColorSensor.ChannelData, 1);
-                //txdata.distancesbuffer[2] = GetDistance(&ColorSensor.ChannelData, 2);
-                //txdata.distancesbuffer[3] = GetDistance(&ColorSensor.ChannelData, 3);
-                //txdata.distancesbuffer[4] = GetDistance(&ColorSensor.ChannelData, 4);
-
-
+                
                 ClassifyColor(&ColorSensor.ChannelData, &color);
                 UsartSendByte(USART1, &color, 1);
                 //UsartSendByte(USART1, ColorSensor.RxBytes, 8);
                 //UsartSendByte(USART1, txdata.txbuffer, 10);
 
+            }
+            else if(rxcommand == 2)
+            {
+                GetRGBCValue(ColorSensor.RxBytes);
+                UsartSendByte(USART1, ColorSensor.RxBytes, 8);
+                //UsartSendByte(USART1, txdata.txbuffer, 10);
+            }
+
+            else if(rxcommand == 3)
+            {
+                GetRGBCValue(ColorSensor.RxBytes);
+                txdata.distancesbuffer[0] = GetDistance(&ColorSensor.ChannelData, 0);
+                txdata.distancesbuffer[1] = GetDistance(&ColorSensor.ChannelData, 1);
+                txdata.distancesbuffer[2] = GetDistance(&ColorSensor.ChannelData, 2);
+                txdata.distancesbuffer[3] = GetDistance(&ColorSensor.ChannelData, 3);
+                txdata.distancesbuffer[4] = GetDistance(&ColorSensor.ChannelData, 4);
+                UsartSendByte(USART1, txdata.txbuffer, 10);
+            }
+            else if(rxcommand == 4)
+            {
+                UsartSendByte(USART1, &status, 1);
             }
         }
         
