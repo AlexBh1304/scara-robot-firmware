@@ -2,10 +2,10 @@
 #include "as5600.h"
 #define ARM_FRECUENCY 4300
 
-#define TOLERANCE 10
 #define ARM 0
 #define BASE 1
 
+#define BASE_ARR     (20)
 
 void MapValues(uint16_t* Value, uint8_t joint);
 void GPIO_INIT();
@@ -19,46 +19,34 @@ int main()
 
     USART_INIT();
     GPIO_INIT();
-    I2C_Config_t I2C_Config = {0};
     
-    I2C_Config.SCL_AFNumber = AF04;
-    I2C_Config.SCL_PinNumber = GPIO_PIN10;
-    I2C_Config.SCL_PinPort = GPIOB;
-    I2C_Config.SDA_AFNumber = AF09;
-    I2C_Config.SDA_PinNumber = GPIO_PIN3;
-    I2C_Config.SDA_PinPort = GPIOB;
-    I2C_Config.PullUp = DISABLE;
-    I2C_Config.I2C_Mode = I2C_STANDARD_MODE;
-    
-    I2Cx_Init(I2C2, &I2C_Config);
 
-    I2C_Config_t I2C_Config1 = {0};
-    
-    I2C_Config1.SCL_AFNumber = AF04;
-    I2C_Config1.SCL_PinNumber = GPIO_PIN6;
-    I2C_Config1.SCL_PinPort = GPIOB;
-    I2C_Config1.SDA_AFNumber = AF04;
-    I2C_Config1.SDA_PinNumber = GPIO_PIN7;
-    I2C_Config1.SDA_PinPort = GPIOB;
-    I2C_Config1.PullUp = DISABLE;
-    I2C_Config1.I2C_Mode = I2C_STANDARD_MODE;
-    
-    I2Cx_Init(I2C1, &I2C_Config1);
+    //Timer_Config pTimConfig1;
 
-    Timer_Config pTimConfig1;
+    //pTimConfig1.ARR = 9999;
+    //pTimConfig1.PSC = 1;
+    //pTimConfig1.TimerMode = PWM;
+    //pTimConfig1.CCRx = 5000;
+    //pTimConfig1.TimerxChannelx = TimerxChannel1 ;
+    //pTimConfig1.TimerOutput = ENABLE;
+    //pTimConfig1.OutputPinNumber = GPIO_PIN6;
+    //pTimConfig1.AFNumber = AF02;
+    //pTimConfig1.OutputPinPort = GPIOA;
 
-    pTimConfig1.ARR = 9999;
-    pTimConfig1.PSC = 1;
-    pTimConfig1.TimerMode = PWM;
-    pTimConfig1.CCRx = 5000;
-    pTimConfig1.TimerxChannelx = TimerxChannel1 ;
-    pTimConfig1.TimerOutput = ENABLE;
-    pTimConfig1.OutputPinNumber = GPIO_PIN6;
-    pTimConfig1.AFNumber = AF02;
-    pTimConfig1.OutputPinPort = GPIOA;
+    //TimInit(TIM3, &pTimConfig1);
 
-    TimInit(TIM3, &pTimConfig1);
-   
+    Timer_Config BaseTimer = {0};
+    BaseTimer.ARR = 9999;
+    BaseTimer.PSC = 1;
+    BaseTimer.TimerMode = PWM;
+    BaseTimer.CCRx = 5000;
+    BaseTimer.TimerxChannelx = TimerxChannel3;
+    BaseTimer.TimerOutput = ENABLE;
+    BaseTimer.OutputPinNumber = GPIO_PIN8;
+    BaseTimer.AFNumber = AF02;
+    BaseTimer.OutputPinPort = GPIOB;
+    TimInit(TIM4, &BaseTimer);
+
 
 
     Timer_Config pTimConfig;
@@ -173,10 +161,10 @@ int main()
         }
 
         TIMxSetARR(TIM2, ARM_FRECUENCY);
-        TIMxSetARR(TIM3, 9999);
+        TIMxSetARR(TIM4, 9999);
         float Factor; 
                 
-        TIMxEnableCounter(TIM3);
+        TIMxEnableCounter(TIM4);
         TIMxEnableCounter(TIM2);
         base_current_state = MOVING;
         arm_current_state = MOVING;
@@ -193,7 +181,7 @@ int main()
             if((TxUsart.CurrentAngles[0] >= positions[option].BaseAngle - 5) && (TxUsart.CurrentAngles[0] <= positions[option].BaseAngle + 5))
             {
                 base_current_state = FINISHED;
-                TIMxDisableCounter(TIM3);
+                TIMxDisableCounter(TIM4);
             }
             if((TxUsart.CurrentAngles[1] >= positions[option].ArmAngle- 5) && (TxUsart.CurrentAngles[1] <=positions[option].ArmAngle + 5))
             {
@@ -247,9 +235,9 @@ int main()
         }
 
         TIMxSetARR(TIM2, ARM_FRECUENCY);
-        TIMxSetARR(TIM3, 9999);
+        TIMxSetARR(TIM4, 9999);
                 
-        TIMxEnableCounter(TIM3);
+        TIMxEnableCounter(TIM4);
         TIMxEnableCounter(TIM2);
         base_current_state = MOVING;
         arm_current_state = MOVING;
@@ -266,7 +254,7 @@ int main()
             if((TxUsart.CurrentAngles[0] >= positions[0].BaseAngle - 5) && (TxUsart.CurrentAngles[0] <= positions[0].BaseAngle + 5))
             {
                 base_current_state = FINISHED;
-                TIMxDisableCounter(TIM3);
+                TIMxDisableCounter(TIM4);
             }
             if((TxUsart.CurrentAngles[1] >= positions[0].ArmAngle- 5) && (TxUsart.CurrentAngles[1] <=positions[0].ArmAngle + 5))
             {

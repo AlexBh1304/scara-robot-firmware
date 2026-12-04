@@ -1,9 +1,30 @@
 #include "stm32f411.h"
+#include "as5600.h"
 #define SENSOR_ADDRESS  0x29
 #define COLOR_TOLERANCE 1000
 
+#define ARM_FRECUENCY 4300
+
+#define MAX_STEPS   2000
+#define ARM_ARR     (20)
+#define ARM_CCR     (ARM_ARR / 2)
+#define BASE_ARR     (20)
+#define BASE_CCR     (BASE_ARR / 2)
+#define ZAXIS_ARR     (10)
+#define ZAXIS_CCR     (ZAXIS_ARR / 2)
+
+#define BASE 0
+#define ARM  1
+
+#define BASE_TIMER  TIM4
+#define ARM_TIMER   TIM2
+#define Z_AXIS_TIMER   TIM5
+
+void MovePiece();
+
 void setup();
 void delay(uint32_t N);
+void MapValues(uint16_t* Value, uint8_t joint);
 int main2();
 typedef enum
 {
@@ -14,6 +35,7 @@ typedef enum
     BLACK,
     SCRAP
 }Colors;
+
 
 typedef struct
 {
@@ -28,6 +50,21 @@ typedef union
     ChannelData_t ChannelData;
     uint8_t RxBytes[8];
 }ColorSensorData_t;
+
+typedef struct
+{
+    uint16_t ArmAngle;
+    uint16_t BaseAngle;
+}Positions_t;
+
+typedef enum
+{
+    MOVING,
+    FINISHED
+}States_t;
+
+
+
 
 
 void GPIO_INIT();
@@ -50,11 +87,33 @@ uint16_t RGBC_SetPoints[5][4] = {{2368,798,755,3677}, //RED
 
 int main()
 {
+    typedef union
+    {
+        uint8_t TxBytes[4];
+        uint16_t CurrentAngles[2];
+    }TxUsart_t;
+
+    TxUsart_t TxUsart;
+
     ChannelData_t ChannelData;
     ColorSensorData_t ColorSensor;
 
+
     Colors color;
+    uint8_t byte;
     setup();
+    //while(1)
+    //{
+
+    //    UsartRxByte(USART1, &byte,1U);
+    //    AS5600_GetRawAngle(I2C1, &TxUsart.CurrentAngles[0]);
+    //    MapValues(&TxUsart.CurrentAngles[0], BASE);       
+
+    //    AS5600_GetRawAngle(I2C2, &TxUsart.CurrentAngles[1]);
+    //    MapValues(&TxUsart.CurrentAngles[1], ARM);       
+    //    UsartSendByte(USART1, &TxUsart.TxBytes[0], 4);
+    //}
+    
     while(1)
     {
         Gpio_Pin_Set(GPIOA, GPIO_PIN7);
@@ -71,6 +130,8 @@ int main()
         Gpio_Pin_Set(GPIOA, GPIO_PIN7);
         while(GPIOA->IDR & (1U << 6U)); 
         Gpio_Pin_Reset(GPIOA, GPIO_PIN7);
+
+        MovePiece();
 
         while(1);
     }
@@ -102,9 +163,20 @@ void setup()
     Sensor2.PullOption = NO_PU_PD;                            
     Gpio_Init(&Sensor2 ,GPIOA);
 
+    GPIOx_Config_t dir_pin_base = {0};  
+    dir_pin_base.Pin = GPIO_PIN12;
+    dir_pin_base.Mode = GENERAL_PURPOSE_OUTPUT_PP_MODE;
+    dir_pin_base.OutputSpeed = HIGH_OUTPUT_SPEED;
+    Gpio_Init(&dir_pin_base,GPIOB);
 
+    GPIOx_Config_t dir_pin_arm = {0};  
+    dir_pin_arm.Pin = GPIO_PIN13;
+    dir_pin_arm.Mode = GENERAL_PURPOSE_OUTPUT_PP_MODE;
+    dir_pin_arm.OutputSpeed = HIGH_OUTPUT_SPEED;
+    Gpio_Init(&dir_pin_arm,GPIOB);
+
+    
     USART_INIT();
-    GPIO_INIT();
 
     I2C_Config_t I2C_Config1 = {0};
     
@@ -118,6 +190,63 @@ void setup()
     I2C_Config1.I2C_Mode = I2C_STANDARD_MODE;
     
     I2Cx_Init(I2C1, &I2C_Config1);
+
+
+    I2C_Config_t I2C_Config = {0};
+    
+    I2C_Config.SCL_AFNumber = AF04;
+    I2C_Config.SCL_PinNumber = GPIO_PIN10;
+    I2C_Config.SCL_PinPort = GPIOB;
+    I2C_Config.SDA_AFNumber = AF09;
+    I2C_Config.SDA_PinNumber = GPIO_PIN3;
+    I2C_Config.SDA_PinPort = GPIOB;
+    I2C_Config.PullUp = DISABLE;
+    I2C_Config.I2C_Mode = I2C_STANDARD_MODE;
+    I2Cx_Init(I2C2, &I2C_Config);
+
+    Timer_Config BaseTimer = {0};
+    BaseTimer.ARR = BASE_ARR;
+    BaseTimer.PSC = 1;
+    BaseTimer.TimerMode = PWM;
+    BaseTimer.CCRx = BASE_CCR;
+    BaseTimer.TimerxChannelx = TimerxChannel3;
+    BaseTimer.TimerOutput = ENABLE;
+    BaseTimer.OutputPinNumber = GPIO_PIN8;
+    BaseTimer.AFNumber = AF02;
+    BaseTimer.OutputPinPort = GPIOB;
+    BaseTimer.Trigger = ITR2;
+    BaseTimer.SMS = SMS_EXTERNAL_CLK;
+    TimInit(TIM4, &BaseTimer);
+
+
+    Timer_Config ArmTimer = {0};
+    ArmTimer.ARR = ARM_ARR;
+    ArmTimer.PSC = 1;
+    ArmTimer.TimerMode = PWM;
+    ArmTimer.CCRx = ARM_CCR;
+    ArmTimer.TimerxChannelx = TimerxChannel4;
+    ArmTimer.TimerOutput = ENABLE;
+    ArmTimer.OutputPinNumber = GPIO_PIN3;
+    ArmTimer.AFNumber = AF01;
+    ArmTimer.OutputPinPort = GPIOA;
+    ArmTimer.Trigger = ITR2;
+    ArmTimer.SMS = SMS_EXTERNAL_CLK;
+    TimInit(TIM2, &ArmTimer);
+
+    Timer_Config ZTimer = {0};
+    ZTimer.ARR = ZAXIS_ARR;
+    ZTimer.PSC = 1;
+    ZTimer.TimerMode = PWM;
+    ZTimer.CCRx = ZAXIS_CCR;
+    ZTimer.TimerxChannelx = TimerxChannel2;
+    ZTimer.TimerOutput = ENABLE;
+    ZTimer.OutputPinNumber = GPIO_PIN1;
+    ZTimer.AFNumber = AF02;
+    ZTimer.OutputPinPort = GPIOA;
+    ZTimer.Trigger = ITR1;
+    ZTimer.SMS = SMS_EXTERNAL_CLK;
+    TimInit(TIM5, &ZTimer);
+
 
 }
 
@@ -372,17 +501,220 @@ void USART_INIT()
     USARTInit(USART1, &usartconfig);
 }
 
-void GPIO_INIT()
+void MapValues(uint16_t* Value, uint8_t joint)
 {
-    GPIOx_Config_t dir_pin_base = {0};  
-    dir_pin_base.Pin = GPIO_PIN12;
-    dir_pin_base.Mode = GENERAL_PURPOSE_OUTPUT_PP_MODE;
-    dir_pin_base.OutputSpeed = HIGH_OUTPUT_SPEED;
-    Gpio_Init(&dir_pin_base,GPIOB);
+    if(joint == ARM)
+    {
+        if(*Value >= 3691)
+        {
+            *Value = *Value - 3691;
+        }
+        else
+        {
+            *Value = *Value + 404;
+        }
 
-    GPIOx_Config_t dir_pin_arm = {0};  
-    dir_pin_arm.Pin = GPIO_PIN13;
-    dir_pin_arm.Mode = GENERAL_PURPOSE_OUTPUT_PP_MODE;
-    dir_pin_arm.OutputSpeed = HIGH_OUTPUT_SPEED;
-    Gpio_Init(&dir_pin_arm,GPIOB);
+    }
+    else if(joint == BASE)
+    {
+        if(*Value >= 3000)
+        {
+            *Value = *Value - 3000;
+        }
+        else
+        {
+            *Value = *Value + 1095;
+        }
+    }
+}
+
+
+
+
+void MovePiece()
+{
+    typedef union
+    {
+        uint8_t RxBytes[4];
+        uint16_t TargetAngles[2];
+    }RxUsart_t;
+
+    typedef union
+    {
+        uint8_t TxBytes[4];
+        uint16_t CurrentAngles[2];
+    }TxUsart_t;
+
+    TxUsart_t TxUsart;
+    RxUsart_t RxUsart;
+    float d1;
+    float d2;
+       
+    Positions_t positions[6];
+    positions[0].ArmAngle = 3657;
+    positions[0].BaseAngle = 1555; 
+
+    positions[1].ArmAngle = 59;
+    positions[1].BaseAngle = 1719; 
+
+    positions[2].ArmAngle = 3899;
+    positions[2].BaseAngle = 1909; 
+
+    positions[3].ArmAngle = 2937;
+    positions[3].BaseAngle = 1758; 
+
+    uint8_t option = 0;
+
+
+    UsartRxByte(USART1, &option, 1);
+    States_t arm_current_state;
+    States_t base_current_state;
+
+    //Init travel
+
+    AS5600_GetRawAngle(I2C1, &TxUsart.CurrentAngles[0]);
+    AS5600_GetRawAngle(I2C2, &TxUsart.CurrentAngles[1]);
+    
+    MapValues(&TxUsart.CurrentAngles[0], BASE);       
+    MapValues(&TxUsart.CurrentAngles[1], ARM);       
+
+    if(positions[option].BaseAngle <= TxUsart.CurrentAngles[0])
+    {
+    Gpio_Pin_Set(GPIOB, GPIO_PIN12);
+    }
+    else
+    {
+    Gpio_Pin_Reset(GPIOB, GPIO_PIN12);
+    }
+
+    if(positions[option].ArmAngle <= TxUsart.CurrentAngles[1])
+    {
+    Gpio_Pin_Set(GPIOB, GPIO_PIN13);
+    }
+    else
+    {
+    Gpio_Pin_Reset(GPIOB, GPIO_PIN13);
+    }
+
+
+    if(TxUsart.CurrentAngles[0] > positions[option].BaseAngle)
+    {
+    d1 = TxUsart.CurrentAngles[0] - positions[option].BaseAngle;
+    }
+    else
+    {
+    d1 = positions[option].BaseAngle - TxUsart.CurrentAngles[0];
+    }
+
+    if(TxUsart.CurrentAngles[1] > positions[option].ArmAngle)
+    {
+    d2 = TxUsart.CurrentAngles[1] - positions[option].ArmAngle;
+    }
+    else
+    {
+    d2 = positions[option].ArmAngle - TxUsart.CurrentAngles[1];
+    }
+
+    TIMxSetARR(TIM2, ARM_FRECUENCY);
+    TIMxSetARR(TIM4, 9999);
+    float Factor; 
+    
+    TIMxEnableCounter(TIM4);
+    TIMxEnableCounter(TIM2);
+    base_current_state = MOVING;
+    arm_current_state = MOVING;
+    do
+    {
+    //Base
+    AS5600_GetRawAngle(I2C1, &TxUsart.CurrentAngles[0]);
+    MapValues(&TxUsart.CurrentAngles[0], BASE);       
+
+    AS5600_GetRawAngle(I2C2, &TxUsart.CurrentAngles[1]);
+    MapValues(&TxUsart.CurrentAngles[1], ARM);       
+
+    UsartSendByte(USART1, &TxUsart.TxBytes[0], 4);
+    if((TxUsart.CurrentAngles[0] >= positions[option].BaseAngle - 5) && (TxUsart.CurrentAngles[0] <= positions[option].BaseAngle + 5))
+    {
+    base_current_state = FINISHED;
+    TIMxDisableCounter(TIM4);
+    }
+    if((TxUsart.CurrentAngles[1] >= positions[option].ArmAngle- 5) && (TxUsart.CurrentAngles[1] <=positions[option].ArmAngle + 5))
+    {
+    arm_current_state = FINISHED;
+    TIMxDisableCounter(TIM2);
+    }
+    }while(((base_current_state != FINISHED) || (arm_current_state != FINISHED)));
+
+
+    AS5600_GetRawAngle(I2C1, &TxUsart.CurrentAngles[0]);
+    AS5600_GetRawAngle(I2C2, &TxUsart.CurrentAngles[1]);
+    
+    MapValues(&TxUsart.CurrentAngles[0], BASE);       
+    MapValues(&TxUsart.CurrentAngles[1], ARM);       
+
+    if(positions[0].BaseAngle <= TxUsart.CurrentAngles[0])
+    {
+    Gpio_Pin_Set(GPIOB, GPIO_PIN12);
+    }
+    else
+    {
+    Gpio_Pin_Reset(GPIOB, GPIO_PIN12);
+    }
+
+    if(positions[0].ArmAngle <= TxUsart.CurrentAngles[1])
+    {
+    Gpio_Pin_Set(GPIOB, GPIO_PIN13);
+    }
+    else
+    {
+    Gpio_Pin_Reset(GPIOB, GPIO_PIN13);
+    }
+
+
+    if(TxUsart.CurrentAngles[0] > positions[0].BaseAngle)
+    {
+    d1 = TxUsart.CurrentAngles[0] - positions[0].BaseAngle;
+    }
+    else
+    {
+    d1 = positions[0].BaseAngle - TxUsart.CurrentAngles[0];
+    }
+
+    if(TxUsart.CurrentAngles[1] > positions[0].ArmAngle)
+    {
+    d2 = TxUsart.CurrentAngles[1] - positions[0].ArmAngle;
+    }
+    else
+    {
+    d2 = positions[0].ArmAngle - TxUsart.CurrentAngles[1];
+    }
+
+    TIMxSetARR(TIM2, ARM_FRECUENCY);
+    TIMxSetARR(TIM4, 9999);
+    
+    TIMxEnableCounter(TIM4);
+    TIMxEnableCounter(TIM2);
+    base_current_state = MOVING;
+    arm_current_state = MOVING;
+    do
+    {
+    //Base
+    AS5600_GetRawAngle(I2C1, &TxUsart.CurrentAngles[0]);
+    MapValues(&TxUsart.CurrentAngles[0], BASE);       
+
+    AS5600_GetRawAngle(I2C2, &TxUsart.CurrentAngles[1]);
+    MapValues(&TxUsart.CurrentAngles[1], ARM);       
+
+    UsartSendByte(USART1, &TxUsart.TxBytes[0], 4);
+    if((TxUsart.CurrentAngles[0] >= positions[0].BaseAngle - 5) && (TxUsart.CurrentAngles[0] <= positions[0].BaseAngle + 5))
+    {
+    base_current_state = FINISHED;
+    TIMxDisableCounter(TIM4);
+    }
+    if((TxUsart.CurrentAngles[1] >= positions[0].ArmAngle- 5) && (TxUsart.CurrentAngles[1] <=positions[0].ArmAngle + 5))
+    {
+    arm_current_state = FINISHED;
+    TIMxDisableCounter(TIM2);
+    }
+    }while(((base_current_state != FINISHED) || (arm_current_state != FINISHED)));
 }
