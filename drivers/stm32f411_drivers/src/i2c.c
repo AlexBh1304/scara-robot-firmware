@@ -12,8 +12,8 @@ void GenerateStartCondition(I2C_t* I2Cx)
 
 void MasterSendAddress(I2C_t* I2Cx, uint8_t deviceAddress, uint8_t Mode)//Where mode is write or read
 {
-    //Clear StartBit Flag
     uint16_t temp;
+    //Clear StartBit Flag
     temp = I2Cx->SR1;
     //Write Address in the data Register
     I2Cx->DR = ((deviceAddress << 1) | (Mode));
