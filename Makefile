@@ -3,7 +3,8 @@ CC =  arm-none-eabi-gcc
 INCDIRS = -I./drivers/stm32f411_drivers/inc \
 		  -I./drivers/common \
 		  -I./libs/as5600 \
-		  -I./src/conveyor-control
+		  -I./src/conveyor-control \
+		  -I./src/app
 
 CFLAGS = -mcpu=cortex-m4 -g -O0 -c -Wall -Wextra -nostdlib $(INCDIRS)
 
@@ -32,36 +33,35 @@ final: $(OBJECTS)
 	@$(CC) $(files) $(LDFLAGS) -o $(BUILDDIR)final
 
 main.o: ./src/app/main.c
-	@$(CC) $(CFLAGS) ./src/app/main.c -o $(BUILDDIR)main.o
+	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@
 
 startup.o: $(target_directory)startup.c
-	@$(CC) $(CFLAGS) $(target_directory)startup.c -o $(BUILDDIR)startup.o
+	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@
 
 as5600.o: $(libs_directory)as5600/as5600.c
-	@$(CC) $(CFLAGS) $(libs_directory)as5600/as5600.c -o $(BUILDDIR)as5600.o
-
+	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@
 
 conveyor-control.o: ./src/conveyor-control/conveyor-control.c
-	@$(CC) $(CFLAGS) ./src/conveyor-control/conveyor-control.c -o $(BUILDDIR)conveyor-control.o
+	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@
 
 gpio.o: $(peripherals_drivers_directory)gpio.c
-	@$(CC) $(CFLAGS) $(peripherals_drivers_directory)gpio.c -o $(BUILDDIR)gpio.o
+	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@
 
 rcc.o: $(peripherals_drivers_directory)rcc.c
-	@$(CC) $(CFLAGS) $(peripherals_drivers_directory)rcc.c -o $(BUILDDIR)rcc.o
+	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@
 
 usart.o: $(peripherals_drivers_directory)usart.c
-	@$(CC) $(CFLAGS) $(peripherals_drivers_directory)usart.c -o $(BUILDDIR)usart.o
+	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@
 
 i2c.o: $(peripherals_drivers_directory)i2c.c
-	@$(CC) $(CFLAGS) $(peripherals_drivers_directory)i2c.c -o $(BUILDDIR)i2c.o
+	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@
 
 tim.o:$(peripherals_drivers_directory)tim.c
-	@$(CC) $(CFLAGS) $(peripherals_drivers_directory)tim.c -o $(BUILDDIR)tim.o
+	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@
 
 .PHONY: clean
 clean:
-	rm -rf $(BUILDDIR)*.o $(BUILDDIR)final $(BUILDDIR)as5600.o
+	rm -rf $(BUILDDIR)*.o $(BUILDDIR)final
 
 .PHONY: start
 start:

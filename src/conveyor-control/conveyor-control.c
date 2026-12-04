@@ -20,10 +20,10 @@ void DisableConveyor(void)
 
 void AtColorSensorPosition(void)
 {
-    while(!(GPIOA->IDR & (1U << 6U)));
+    while((GPIOA->IDR & (1U << 5U)));
 }
 
 void AtScaraPickUpPosition(void)
 {
-    while(!(GPIOA->IDR & (1U << 5U)));
+    while((GPIOA->IDR & (1U << 6U)));
 }
