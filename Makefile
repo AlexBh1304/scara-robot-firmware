@@ -6,6 +6,7 @@ INCDIRS = -I./drivers/stm32f411_drivers/inc \
 		  -I./libs/tcs34725 \
 		  -I./src/conveyor-control \
 		  -I./src/classify-color \
+		  -I./src/piece-movement \
 		  -I./src/app
 
 CFLAGS = -mcpu=cortex-m4 -g -O0 -c -Wall -Wextra -nostdlib $(INCDIRS)
@@ -17,7 +18,7 @@ BUILDDIR = ./build/scara-robot-firmware/
 
 OBJECTS =  startup.o $(src_objects) $(libs_objects) $(peripherals_drivers_objects) 
 
-src_objects = main.o setup.o conveyor-control.o classify-color.o
+src_objects = main.o setup.o conveyor-control.o classify-color.o piece-movement.o
 
 src_objects_directory = ./src/
 
@@ -62,6 +63,10 @@ conveyor-control.o: $(src_objects_directory)conveyor-control/conveyor-control.c
 
 classify-color.o: $(src_objects_directory)classify-color/classify-color.c
 	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@
+
+piece-movement.o: $(src_objects_directory)piece-movement/piece-movement.c
+	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@
+
 
 gpio.o: $(peripherals_drivers_directory)gpio.c
 	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@

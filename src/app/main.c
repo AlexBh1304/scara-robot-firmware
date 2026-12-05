@@ -4,6 +4,10 @@
 
 #include "conveyor-control.h"
 #include "classify-color.h"
+#include "piece-movement.h"
+
+
+
 
 #include "app.h"
 
@@ -52,6 +56,27 @@ int main()
                 //Conveyor control phase 2
                 ConveyorControl(EnableConveyor, AtScaraPickUpPosition, DisableConveyor);
                 //Start travel
+                typedef struct
+                {
+                    uint16_t TargetAngle;
+                    uint8_t Joint;
+                }ByAngleMembers_t;
+
+                typedef union
+                {
+                    ByAngleMembers_t ByAngleMembers;
+                    uint8_t Args[3];
+                }ByAngleArgs_t;
+
+                ByAngleArgs_t AngleArgs;
+
+                AngleArgs.ByAngleMembers.Joint = ARM;
+                AngleArgs.ByAngleMembers.TargetAngle = 1200;
+
+
+                SetDirection(ByAngle, ARM, AngleArgs.Args);
+
+                while(1);
                 break;
 
             case MANUAL:
