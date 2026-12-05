@@ -26,12 +26,14 @@ ColorSensorData_t ColorSensor;
 
 extern ChannelData_t TargetColorData[5];
 
+extern Direction_t ByAngle(uint8_t* params);
 int main()
 {
     
     PeripheralsSetup();
     SensorInit();
     uint16_t distancesbuffer[5];
+    GPIO_t* pGPIO = GPIOB;
     while(1)
     {
         switch(RobotMode)
@@ -62,6 +64,17 @@ int main()
                     uint8_t Joint;
                 }ByAngleMembers_t;
 
+                //typedef struct
+                //{
+                //this is the bug
+                //i get ont ByAngleArgs[1] = b0 or 47
+                //and ByAngleARgs[2] = 47 and b0
+                //    uint8_t Joint; 
+                //    uint16_t TargetAngle;
+                //    
+                //}ByAngleMembers_t;
+
+
                 typedef union
                 {
                     ByAngleMembers_t ByAngleMembers;
@@ -71,8 +84,7 @@ int main()
                 ByAngleArgs_t AngleArgs;
 
                 AngleArgs.ByAngleMembers.Joint = ARM;
-                AngleArgs.ByAngleMembers.TargetAngle = 1200;
-
+                AngleArgs.ByAngleMembers.TargetAngle = 1800;
 
                 SetDirection(ByAngle, ARM, AngleArgs.Args);
 

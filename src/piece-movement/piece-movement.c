@@ -14,13 +14,13 @@ void(*JointDirectionHandler[2][2])(void) = {
                                         };
 void SetDirection(Direction_t(*pCondition)(uint8_t*), Joint_t joint, uint8_t* params)
 {
-    JointDirectionHandler[joint][pCondition(params)];
+    JointDirectionHandler[joint][pCondition(params)]();
 }
 
 uint16_t GetArmCurrentAngle()
 {
     uint16_t angle;
-    AS5600_GetRawAngle(I2C1, &angle);
+    AS5600_GetRawAngle(I2C2, &angle);
     MapValues(&angle, ARM);
     return angle;
 }
@@ -28,16 +28,16 @@ uint16_t GetArmCurrentAngle()
 uint16_t GetBaseCurrentAngle()
 {
     uint16_t angle;
-    AS5600_GetRawAngle(I2C2, &angle);
+    AS5600_GetRawAngle(I2C1, &angle);
     MapValues(&angle, BASE);
     return angle;
 }
 
 Direction_t ByAngle(uint8_t* params)
 {   
-    uint16_t TargetAngle = ((params[2] << 8U) | (params[1]));
-    uint16_t Angle = CurrentAngle[params[0]]();
-   return (Angle > TargetAngle ? ANTICLOCKWISE : CLOCKWISE);
+    uint16_t TargetAngle = ((params[1] << 8U) | (params[0]));
+    uint16_t Angle = CurrentAngle[params[2]]();
+    return (Angle > TargetAngle ? ANTICLOCKWISE : CLOCKWISE);
 }
 
 //Direction_t ByCommand()
