@@ -3,16 +3,23 @@ CC =  arm-none-eabi-gcc
 INCDIRS = -I./drivers/stm32f411_drivers/inc \
 		  -I./drivers/common \
 		  -I./libs/as5600 \
+		  -I./libs/tcs34725 \
 		  -I./src/conveyor-control \
+		  -I./src/classify-color \
 		  -I./src/app
 
 CFLAGS = -mcpu=cortex-m4 -g -O0 -c -Wall -Wextra -nostdlib $(INCDIRS)
+preprocessingflags = -mcpu=cortex-m4 -g -O0 -E -Wall -Wextra -nostdlib $(INCDIRS)
 
 LDFLAGS = -mcpu=cortex-m4 -g -O0 -T ./targets/stm32f411/linker.ld -Wall -Wextra -nostdlib $(INCDIRS) -lgcc
 
 BUILDDIR = ./build/scara-robot-firmware/
 
-OBJECTS = main.o startup.o $(libs_objects) $(peripherals_drivers_objects) conveyor-control.o
+OBJECTS =  startup.o $(src_objects) $(libs_objects) $(peripherals_drivers_objects) 
+
+src_objects = main.o setup.o conveyor-control.o classify-color.o
+
+src_objects_directory = ./src/
 
 peripherals_drivers_directory = ./drivers/stm32f411_drivers/src/
 
@@ -20,7 +27,7 @@ peripherals_drivers_objects = gpio.o rcc.o usart.o i2c.o tim.o
 
 libs_directory = ./libs/
 
-libs_objects = as5600.o
+libs_objects = as5600.o tcs34725.o
 
 target_directory = ./targets/stm32f411/
 
@@ -32,16 +39,28 @@ files = $(wildcard $(BUILDDIR)*.o)
 final: $(OBJECTS)
 	@$(CC) $(files) $(LDFLAGS) -o $(BUILDDIR)final
 
-main.o: ./src/app/main.c
+main.o: $(src_objects_directory)app/main.c
 	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@
 
+main.i: $(src_objects_directory)app/main.c
+	@$(CC) $(preprocessingflags) $^ -o $(BUILDDIR)$@
+
 startup.o: $(target_directory)startup.c
+	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@
+
+setup.o: $(src_objects_directory)app/setup.c
 	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@
 
 as5600.o: $(libs_directory)as5600/as5600.c
 	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@
 
-conveyor-control.o: ./src/conveyor-control/conveyor-control.c
+tcs34725.o: $(libs_directory)tcs34725/tcs34725.c
+	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@
+
+conveyor-control.o: $(src_objects_directory)conveyor-control/conveyor-control.c
+	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@
+
+classify-color.o: $(src_objects_directory)classify-color/classify-color.c
 	@$(CC) $(CFLAGS) $^ -o $(BUILDDIR)$@
 
 gpio.o: $(peripherals_drivers_directory)gpio.c

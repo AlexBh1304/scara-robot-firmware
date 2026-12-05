@@ -1,24 +1,33 @@
-#include "conveyor-control.h"
-#include "stm32f411.h"
 #include <stdint.h>
+
+#include "stm32f411.h"
+
+#include "conveyor-control.h"
+#include "classify-color.h"
+
 #include "app.h"
 
 void EnableConveyor(void);
 void DisableConveyor(void);
 void AtColorSensorPosition(void);
 void AtScaraPickUpPosition(void);
-
 void PeripheralsSetup(void);
 
 void delay(uint32_t milis);
 
 RobotMode_t RobotMode = AUTO;
 
+Colors color;
+ColorSensorData_t ColorSensor;
+
+extern ChannelData_t TargetColorData[5];
+
 int main()
 {
-    PeripheralsSetup();
     
-    GPIO_t *pgpio = GPIOA;
+    PeripheralsSetup();
+    SensorInit();
+    uint16_t distancesbuffer[5];
     while(1)
     {
         switch(RobotMode)
@@ -30,7 +39,16 @@ int main()
                 ConveyorControl(EnableConveyor, AtColorSensorPosition, DisableConveyor);
                 delay(1000U);
                 //Classify Color
-        
+                GetRGBCValue(ColorSensor.RxBytes);
+
+                distancesbuffer[0] = GetDistance(&ColorSensor.ChannelData, &TargetColorData[0]);
+                distancesbuffer[1] = GetDistance(&ColorSensor.ChannelData, &TargetColorData[1]);
+                distancesbuffer[2] = GetDistance(&ColorSensor.ChannelData, &TargetColorData[2]);
+                distancesbuffer[3] = GetDistance(&ColorSensor.ChannelData, &TargetColorData[3]);
+                distancesbuffer[4] = GetDistance(&ColorSensor.ChannelData, &TargetColorData[4]);
+
+                ClassifyColor(&ColorSensor.ChannelData, &color, TargetColorData);
+
                 //Conveyor control phase 2
                 ConveyorControl(EnableConveyor, AtScaraPickUpPosition, DisableConveyor);
                 //Start travel
@@ -43,19 +61,6 @@ int main()
     }
     
     return 0;
-}
-
-void PeripheralsSetup()
-{
-    ClockConfig_t clockconfig;
-    clockconfig.TargetClockSource = HSE;
-    ChangeClockSource(&clockconfig);
-    
-    GPIOx_Config_t ConveyorEnablePin = {0};  
-    ConveyorEnablePin.Pin = GPIO_PIN7;
-    ConveyorEnablePin.Mode = GENERAL_PURPOSE_OUTPUT_PP_MODE;
-    ConveyorEnablePin.OutputSpeed = HIGH_OUTPUT_SPEED;
-    Gpio_Init(&ConveyorEnablePin, GPIOA);
 }
 
 
