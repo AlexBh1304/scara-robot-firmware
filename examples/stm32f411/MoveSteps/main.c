@@ -249,4 +249,3 @@ void GenerateNSteps(TIM_t* pTimer)
     TIMxDisableCounter(pTimer);
     TIMxDisableCounter(TIM3);
 }
-
