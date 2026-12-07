@@ -1,12 +1,35 @@
 #include "stm32f411.h"
 #include "conveyor-control.h"
 
-void ConveyorControl(void (*pFirstOperation)(void), void (*pCondition)(void), void (*pSecondOperation)(void))
+void ConveyorControl(void (*pFirstOperation)(void), uint8_t (*pCondition)(void), void (*pSecondOperation)(void), ConditionState_t* pConditionState)
 {
-    pFirstOperation(); 
-    pCondition();
-    pSecondOperation();
+    if(*pConditionState == FIRST_OPERATION)
+    {
+        pFirstOperation(); 
+        *pConditionState = ASSERT_CONDITION;
+    }
+    if(*pConditionState == ASSERT_CONDITION)
+    {
+        uint8_t temp;
+        temp = pCondition();
+        if(temp == 1)
+        {
+            *pConditionState = SECOND_OPERATION;
+        }
+    }
+    if(*pConditionState == SECOND_OPERATION)
+    {
+        pSecondOperation();
+        *pConditionState = FINISHED;
+    }
 }
+
+//void ConveyorControl(void (*pFirstOperation)(void), void (*pCondition)(void), void (*pSecondOperation)(void))
+//{
+//    pFirstOperation(); 
+//    pCondition();
+//    pSecondOperation();
+//}
 
 void EnableConveyor(void)
 {
@@ -18,12 +41,17 @@ void DisableConveyor(void)
     Gpio_Pin_Reset(GPIOA, GPIO_PIN7);
 }
 
-void AtColorSensorPosition(void)
+//void AtColorSensorPosition(void)
+//{
+//    while((GPIOA->IDR & (1U << 5U)));
+//}
+
+uint8_t AtColorSensorPosition(void)
 {
-    while((GPIOA->IDR & (1U << 5U)));
+    return ((!(GPIOA->IDR & (1U << 5U))) ? 1 : 0);
 }
 
-void AtScaraPickUpPosition(void)
+uint8_t AtScaraPickUpPosition(void)
 {
-    while((GPIOA->IDR & (1U << 6U)));
+    return ((!(GPIOA->IDR & (1U << 6U))) ? 1 : 0);
 }

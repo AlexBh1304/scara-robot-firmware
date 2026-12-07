@@ -27,5 +27,14 @@ typedef enum
     WAITING_FOR_PICKUP
 }SystemStates_t;
 
+typedef enum 
+{
+    WAITING_FOR_PIECE, 
+    PICKING_UP_PIECE,
+    MOVING_TO_TARGET_CONTAINER,
+    DROPING_PIECE,
+    RETURNING_HOME
+}RobotSystemStates_t;
+
 
 #endif /*APP_H*/
