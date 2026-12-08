@@ -5,8 +5,6 @@
 #include "conveyor-control.h"
 #include "classify-color.h"
 #include "piece-movement.h"
-
-
 #include "app.h"
 
 typedef struct
@@ -39,6 +37,16 @@ Position_t TargetPositions[7] = {[BLUE].ArmAngle = 231,
                                  [YELLOW].BaseAngle = 902,
                                  [RED].ArmAngle = 249,
                                  [RED].BaseAngle = 1464,
+
+                                 [GREEN].ArmAngle = 249,
+                                 [GREEN].BaseAngle = 1464,
+
+                                 [BLACK].ArmAngle = 249,
+                                 [BLACK].BaseAngle = 1464,
+
+                                 [SCRAP].ArmAngle = 249,
+                                 [SCRAP].BaseAngle = 1464,
+
                                  [HOME].ArmAngle = 579,
                                  [HOME].BaseAngle = 532
 };
@@ -88,7 +96,24 @@ int main()
                 }
                 if(SystemState == DETECTING_COLOR)
                 {
-                    delay(1000U);
+                    delay(200U);
+                    
+                    I2C1->CR1 |= (1 << 15);
+                    I2C1->CR1 &= ~(1 << 15);
+                    
+                    I2C_Config_t I2C1_Config = {0};
+                    I2C1_Config.SCL_AFNumber = AF04;
+                    I2C1_Config.SCL_PinNumber = GPIO_PIN6;
+                    I2C1_Config.SCL_PinPort = GPIOB;
+                    I2C1_Config.SDA_AFNumber = AF04;
+                    I2C1_Config.SDA_PinNumber = GPIO_PIN7;
+                    I2C1_Config.SDA_PinPort = GPIOB;
+                    I2C1_Config.PullUp = DISABLE;
+                    I2C1_Config.I2C_Mode = I2C_STANDARD_MODE;
+                    I2Cx_Init(I2C1, &I2C1_Config);
+
+
+
                     GetRGBCValue(ColorSensor.RxBytes);
                     //distancesbuffer[0] = GetDistance(&ColorSensor.ChannelData, &TargetColorData[0]);
                     //distancesbuffer[1] = GetDistance(&ColorSensor.ChannelData, &TargetColorData[1]);
@@ -99,6 +124,7 @@ int main()
                     //Classify Color
                     ClassifyColor(&ColorSensor.ChannelData, &color, TargetColorData);
                     SystemState = MOVING_TO_PICKUP_POSITION;
+
                 }
                 if(SystemState == MOVING_TO_PICKUP_POSITION)
                 {
@@ -164,7 +190,7 @@ int main()
                 if(RobotSystemState == DROPING_PIECE)
                 {
                     Gpio_Pin_Set(GPIOA, GPIO_PIN0);
-                    delay(1000U);
+                    delay(200);
                     RobotSystemState = RETURNING_HOME;
 
                     AngleArgs.ByAngleMembers.TargetAngle = TargetPositions[HOME].ArmAngle;
@@ -195,11 +221,34 @@ int main()
                 break;
 
             case MANUAL:
+                
+                BaseClockwise();
+                EnableBaseMovement();
+                delay(1000);
+                DisableBaseMovement();
+                delay(1000);
+                BaseAntiClockwise();
+                EnableBaseMovement();
+                delay(1000);
+                DisableBaseMovement();
+                delay(1000);
+
+
+                ArmClockwise();
+                EnableArmMovement();
+                delay(1000);
+                DisableArmMovement();
+                delay(1000);
+                ArmAntiClockwise();
+                EnableArmMovement();
+                delay(1000);
+                DisableArmMovement();
+                delay(1000);
+                
                 break;
                 
             case DEBUG:
                 TxAngles_t TxData;
-                
                 while(1)
                 {
                     uint8_t byte;

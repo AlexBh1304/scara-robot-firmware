@@ -12,11 +12,11 @@ static void GpioInit();
 static void TimerInit();
 
 
-#define BASE_ARR (3000)
+#define BASE_ARR (2000)
 #define BASE_CCR (BASE_ARR / 2)
-#define ARM_ARR (3000)
-#define ARM_CCR (ARM_ARR / 2)
-#define ZAXIS_ARR (3000)
+#define ARM_ARR  (2000)
+#define ARM_CCR  (ARM_ARR / 2)
+#define ZAXIS_ARR (2000)
 #define ZAXIS_CCR (ZAXIS_ARR / 2)
 
 void PeripheralsSetup()
@@ -100,6 +100,13 @@ static void GpioInit()
     dir_pin_arm.Mode = GENERAL_PURPOSE_OUTPUT_PP_MODE;
     dir_pin_arm.OutputSpeed = HIGH_OUTPUT_SPEED;
     Gpio_Init(&dir_pin_arm,GPIOB);
+
+    GPIOx_Config_t dir_pin_zaxis = {0};  
+    dir_pin_zaxis.Pin = GPIO_PIN14;
+    dir_pin_zaxis.Mode = GENERAL_PURPOSE_OUTPUT_PP_MODE;
+    dir_pin_zaxis.OutputSpeed = HIGH_OUTPUT_SPEED;
+    Gpio_Init(&dir_pin_zaxis,GPIOB);
+
 
     /**************   Direction Pins    *******************************/
 
