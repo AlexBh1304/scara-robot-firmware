@@ -21,7 +21,6 @@ typedef union
 
 void PeripheralsSetup(void);
 
-void delay(uint32_t milis);
 
 RobotMode_t RobotMode = AUTO;
 
@@ -30,30 +29,39 @@ ColorSensorData_t ColorSensor;
 ByAngleArgs_t AngleArgs;
 ByAngleArgs_t AngleArgs2;
 
+
+typedef enum
+{
+    FREE,
+    BUSY
+}TimerStatus_t;
+
 #define HOME (6)
-Position_t TargetPositions[7] = {[BLUE].ArmAngle = 231,
-                                 [BLUE].BaseAngle = 306,
-                                 [YELLOW].ArmAngle = 113,
-                                 [YELLOW].BaseAngle = 902,
-                                 [RED].ArmAngle = 249,
-                                 [RED].BaseAngle = 1464,
+Position_t TargetPositions[7] = {[BLUE].ArmAngle = 431,
+                                 [BLUE].BaseAngle = 30,
+                                 [YELLOW].ArmAngle = 204,
+                                 [YELLOW].BaseAngle = 236,
+                                 [RED].ArmAngle = 128,
+                                 [RED].BaseAngle = 961,
 
-                                 [GREEN].ArmAngle = 249,
-                                 [GREEN].BaseAngle = 1464,
+                                 [GREEN].ArmAngle = 310,
+                                 [GREEN].BaseAngle = 1525,
 
-                                 [BLACK].ArmAngle = 249,
-                                 [BLACK].BaseAngle = 1464,
+                                 [BLACK].ArmAngle = 623,
+                                 [BLACK].BaseAngle = 1537,
 
-                                 [SCRAP].ArmAngle = 249,
-                                 [SCRAP].BaseAngle = 1464,
+                                 [SCRAP].ArmAngle = 431,
+                                 [SCRAP].BaseAngle = 30,
 
-                                 [HOME].ArmAngle = 579,
-                                 [HOME].BaseAngle = 532
+                                 [HOME].ArmAngle = 923,
+                                 [HOME].BaseAngle = 25
 };
 
 
 extern ChannelData_t TargetColorData[5];
 
+void delay(uint32_t milis, TimerStatus_t* timerstatus);
+void BlockingDelay(uint32_t milis);
 
 extern Direction_t ByAngle(uint8_t* params);
 extern uint8_t IsArmAtTargetAngle(uint8_t* params);
@@ -76,6 +84,8 @@ int main()
     SystemStates_t SystemState = MOVING_TO_COLOR_SENSOR;
     RobotSystemStates_t RobotSystemState = WAITING_FOR_PIECE;
     GPIO_t* pGPIO = GPIOA;
+
+    TimerStatus_t timerstatus = FREE;
     while(1)
     {
         switch(RobotMode)
@@ -96,35 +106,37 @@ int main()
                 }
                 if(SystemState == DETECTING_COLOR)
                 {
-                    delay(200U);
+
+                    delay(1000U, &timerstatus);
+
+                    if(timerstatus == FREE)
+                    {
+                        I2C1->CR1 |= (1 << 15);
+                        I2C1->CR1 &= ~(1 << 15);
+                        
+                        I2C_Config_t I2C1_Config = {0};
+                        I2C1_Config.SCL_AFNumber = AF04;
+                        I2C1_Config.SCL_PinNumber = GPIO_PIN6;
+                        I2C1_Config.SCL_PinPort = GPIOB;
+                        I2C1_Config.SDA_AFNumber = AF04;
+                        I2C1_Config.SDA_PinNumber = GPIO_PIN7;
+                        I2C1_Config.SDA_PinPort = GPIOB;
+                        I2C1_Config.PullUp = DISABLE;
+                        I2C1_Config.I2C_Mode = I2C_STANDARD_MODE;
+                        I2Cx_Init(I2C1, &I2C1_Config);
+
+                        GetRGBCValue(ColorSensor.RxBytes);
+                        //distancesbuffer[0] = GetDistance(&ColorSensor.ChannelData, &TargetColorData[0]);
+                        //distancesbuffer[1] = GetDistance(&ColorSensor.ChannelData, &TargetColorData[1]);
+                        //distancesbuffer[2] = GetDistance(&ColorSensor.ChannelData, &TargetColorData[2]);
+                        //distancesbuffer[3] = GetDistance(&ColorSensor.ChannelData, &TargetColorData[3]);
+                        //distancesbuffer[4] = GetDistance(&ColorSensor.ChannelData, &TargetColorData[4]);
+                        //Classify Color
+                        ClassifyColor(&ColorSensor.ChannelData, &color, TargetColorData);
+                        SystemState = MOVING_TO_PICKUP_POSITION;
+                    }
                     
-                    I2C1->CR1 |= (1 << 15);
-                    I2C1->CR1 &= ~(1 << 15);
                     
-                    I2C_Config_t I2C1_Config = {0};
-                    I2C1_Config.SCL_AFNumber = AF04;
-                    I2C1_Config.SCL_PinNumber = GPIO_PIN6;
-                    I2C1_Config.SCL_PinPort = GPIOB;
-                    I2C1_Config.SDA_AFNumber = AF04;
-                    I2C1_Config.SDA_PinNumber = GPIO_PIN7;
-                    I2C1_Config.SDA_PinPort = GPIOB;
-                    I2C1_Config.PullUp = DISABLE;
-                    I2C1_Config.I2C_Mode = I2C_STANDARD_MODE;
-                    I2Cx_Init(I2C1, &I2C1_Config);
-
-
-
-                    GetRGBCValue(ColorSensor.RxBytes);
-                    //distancesbuffer[0] = GetDistance(&ColorSensor.ChannelData, &TargetColorData[0]);
-                    //distancesbuffer[1] = GetDistance(&ColorSensor.ChannelData, &TargetColorData[1]);
-                    //distancesbuffer[2] = GetDistance(&ColorSensor.ChannelData, &TargetColorData[2]);
-                    //distancesbuffer[3] = GetDistance(&ColorSensor.ChannelData, &TargetColorData[3]);
-                    //distancesbuffer[4] = GetDistance(&ColorSensor.ChannelData, &TargetColorData[4]);
-
-                    //Classify Color
-                    ClassifyColor(&ColorSensor.ChannelData, &color, TargetColorData);
-                    SystemState = MOVING_TO_PICKUP_POSITION;
-
                 }
                 if(SystemState == MOVING_TO_PICKUP_POSITION)
                 {
@@ -190,21 +202,24 @@ int main()
                 if(RobotSystemState == DROPING_PIECE)
                 {
                     Gpio_Pin_Set(GPIOA, GPIO_PIN0);
-                    delay(200);
-                    RobotSystemState = RETURNING_HOME;
+                    delay(1000U, &timerstatus);
 
-                    AngleArgs.ByAngleMembers.TargetAngle = TargetPositions[HOME].ArmAngle;
-                    AngleArgs2.ByAngleMembers.TargetAngle = TargetPositions[HOME].BaseAngle;
-                    if(ArmState == WAITING)
+                    if(timerstatus == FREE)
                     {
-                        SetDirection(&ByAngle, ARM, AngleArgs.Args);
-                        ArmState = READY;
-                    }
 
-                    if(BaseState == WAITING)
-                    {
-                        SetDirection(&ByAngle, BASE, AngleArgs2.Args);
-                        BaseState = READY;
+                        RobotSystemState = RETURNING_HOME;
+                        AngleArgs.ByAngleMembers.TargetAngle = TargetPositions[HOME].ArmAngle;
+                        AngleArgs2.ByAngleMembers.TargetAngle = TargetPositions[HOME].BaseAngle;
+                        if(ArmState == WAITING)
+                        {
+                            SetDirection(&ByAngle, ARM, AngleArgs.Args);
+                            ArmState = READY;
+                        }
+                        if(BaseState == WAITING)
+                        {
+                            SetDirection(&ByAngle, BASE, AngleArgs2.Args);
+                            BaseState = READY;
+                        }
                     }
                 }
 
@@ -224,26 +239,26 @@ int main()
                 
                 BaseClockwise();
                 EnableBaseMovement();
-                delay(1000);
+                BlockingDelay(1000);
                 DisableBaseMovement();
-                delay(1000);
+                BlockingDelay(1000);
                 BaseAntiClockwise();
                 EnableBaseMovement();
-                delay(1000);
+                BlockingDelay(1000);
                 DisableBaseMovement();
-                delay(1000);
+                BlockingDelay(1000);
 
 
                 ArmClockwise();
                 EnableArmMovement();
-                delay(1000);
+                BlockingDelay(1000);
                 DisableArmMovement();
-                delay(1000);
+                BlockingDelay(1000);
                 ArmAntiClockwise();
                 EnableArmMovement();
-                delay(1000);
+                BlockingDelay(1000);
                 DisableArmMovement();
-                delay(1000);
+                BlockingDelay(1000);
                 
                 break;
                 
@@ -270,10 +285,31 @@ int main()
 }
 
 
-void delay(uint32_t milis)
+void delay(uint32_t milis, TimerStatus_t* timerstatus)
 {
-    *((volatile uint32_t*)(0xE000E014)) = ((milis * 3000000) / 1000);
-    *((volatile uint32_t*)(0xE000E010)) |= (1U << 0U);
-    while(!(*((volatile uint32_t*)(0xE000E010)) & (1U << 16U)));
-    *((volatile uint32_t*)(0xE000E010)) &= ~(1U << 0U);
+    if(*timerstatus == FREE)
+    {
+        *((volatile uint32_t*)(0xE000E014)) = ((milis * 3000000) / 1000);
+        *((volatile uint32_t*)(0xE000E010)) |= (1U << 0U);
+        *timerstatus = BUSY;
+    }
+    if(*timerstatus == BUSY)
+    {
+        if(((*((volatile uint32_t*)(0xE000E010)) & (1U << 16U))) != 0)
+        {
+            *((volatile uint32_t*)(0xE000E010)) &= ~(1U << 0U);
+            *timerstatus = FREE;
+        }
+    }
+    
 }
+
+
+void BlockingDelay(uint32_t milis)
+{
+        *((volatile uint32_t*)(0xE000E014)) = ((milis * 3000000) / 1000);
+        *((volatile uint32_t*)(0xE000E010)) |= (1U << 0U);
+        while(!((*((volatile uint32_t*)(0xE000E010)) & (1U << 16U))));
+        *((volatile uint32_t*)(0xE000E010)) &= ~(1U << 0U);
+}
+
