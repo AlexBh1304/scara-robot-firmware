@@ -12,11 +12,11 @@ static void GpioInit();
 static void TimerInit();
 
 
-#define BASE_ARR (2000)
+#define BASE_ARR (1500)
 #define BASE_CCR (BASE_ARR / 2)
-#define ARM_ARR  (2000)
+#define ARM_ARR  (1500)
 #define ARM_CCR  (ARM_ARR / 2)
-#define ZAXIS_ARR (2000)
+#define ZAXIS_ARR (1500)
 #define ZAXIS_CCR (ZAXIS_ARR / 2)
 
 void PeripheralsSetup()
